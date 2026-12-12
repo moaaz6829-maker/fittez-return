@@ -51,6 +51,13 @@ export function buildExchangeDeliveryPayload(params: CreateExchangeParams) {
     cod: params.cod,
     notes: params.notes,
     ...(params.pickupAddress ? { pickupAddress: params.pickupAddress } : {}),
+    // Per-delivery webhook (Bosta docs: webhookUrl + webhookCustomHeaders), so no dashboard setup is needed.
+    ...(process.env.BOSTA_WEBHOOK_SECRET
+      ? {
+          webhookUrl: process.env.BOSTA_WEBHOOK_URL ?? "https://returns.fittez.com/api/bosta/webhook",
+          webhookCustomHeaders: { "X-Fittez-Webhook-Secret": process.env.BOSTA_WEBHOOK_SECRET },
+        }
+      : {}),
     ...(params.deliveryImages && params.deliveryImages.length > 0
       ? { allowToOpenPackage: true, deliveryImages: [{ type: "ALLOW_TO_OPEN_THE_PACKAGE", images: params.deliveryImages.slice(0, 10) }] }
       : {}),
