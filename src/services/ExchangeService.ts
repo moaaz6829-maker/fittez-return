@@ -620,6 +620,7 @@ export class ExchangeService {
       dropOffAddress: {
         city: addr?.province ?? request.governorate,
         firstLine: [addr?.address1, addr?.address2, addr?.city].filter(Boolean).join(", ") || "-",
+        ...(addr?.city ? { districtName: addr.city } : {}),
       },
       cod: Number(request.cod),
       packageDescription: request.items
