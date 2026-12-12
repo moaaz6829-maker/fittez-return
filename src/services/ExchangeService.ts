@@ -536,7 +536,6 @@ export class ExchangeService {
       where: { id: exchangeRequestId },
       include: { items: true, auditLogs: { where: { action: "EXCHANGE_REQUESTED" } } },
     });
-    const isTest = request.auditLogs.some((l) => (l.metadata as any)?.testMode === true);
     // Test Mode requests also open a real Bosta shipment (cancel it from the Bosta dashboard after testing).
     if (!this.bosta || request.status !== "REPLACEMENT_INVENTORY_DEDUCTED") return request;
 
