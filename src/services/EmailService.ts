@@ -257,6 +257,16 @@ export function sendExchangeApproved(d: ExchangeEmailData) {
   );
 }
 
+function exchangeCardsHtml(d: ExchangeEmailData): string {
+  return (d.pairs ?? [])
+    .map(
+      (p) =>
+        productCard("Returning (old item)", p.oldTitle, p.oldVariant, p.oldQty, p.oldImage) +
+        productCard("Your new item", p.newTitle, p.newVariant, p.newQty, p.newImage)
+    )
+    .join("");
+}
+
 /** Email 2 - sent when the tracking number is added: out for delivery, expected within 2 days. */
 export function sendExchangeOutForDelivery(d: ExchangeEmailData) {
   return sendEmail(
@@ -265,7 +275,7 @@ export function sendExchangeOutForDelivery(d: ExchangeEmailData) {
     layout(
       "Out for delivery",
       "",
-      `${hello(d)}<br>Your new item for order <b>${esc(d.orderName)}</b> is <b>out for delivery</b>. Expected to be delivered <b>within 2 days</b>.<br>Please keep the old item ready for the courier. You can follow your shipment with the tracking link below.`,
+      `${hello(d)}<br>Your new item for order <b>${esc(d.orderName)}</b> is <b>out for delivery</b>. Expected to be delivered <b>within 2 days</b>.<br>Please keep the old item ready for the courier. You can follow your shipment with the tracking link below.${exchangeCardsHtml(d)}${exchangeMoney(d.money)}`,
       "",
       d.trackingNumber
     )
