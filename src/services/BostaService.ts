@@ -24,7 +24,7 @@ export interface CreateExchangeParams {
   businessReference: string;
   businessLocationId?: string;
   receiver: { firstName: string; lastName: string; phone: string; email?: string };
-  dropOffAddress: { city: string; firstLine: string };
+  dropOffAddress: { city: string; firstLine: string; districtName?: string };
   cod: number;
   packageDescription: string;
   itemsCount: number;
