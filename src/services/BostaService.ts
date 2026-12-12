@@ -62,7 +62,8 @@ export function buildExchangeDeliveryPayload(params: CreateExchangeParams) {
       ? { allowToOpenPackage: true, deliveryImages: [{ type: "ALLOW_TO_OPEN_THE_PACKAGE", images: params.deliveryImages.slice(0, 10) }] }
       : {}),
     specs: {
-      packageType: params.packageType ?? "SMALL",
+      packageType: "Parcel",
+      size: "SMALL",
       packageDetails: {
         description: params.packageDescription,
         itemsCount: params.itemsCount,
