@@ -29,6 +29,9 @@ export interface CreateExchangeParams {
   packageDescription: string;
   itemsCount: number;
   packageType?: "SMALL" | "MEDIUM" | "LARGE" | "Light Bulky" | "Heavy Bulky";
+  pickupAddress?: { city: string; firstLine: string };
+  /** Product photo URLs (1-10). When present the package may be opened by the customer. */
+  deliveryImages?: string[];
   notes?: string;
 }
 
@@ -47,9 +50,12 @@ export function buildExchangeDeliveryPayload(params: CreateExchangeParams) {
     receiver: params.receiver,
     cod: params.cod,
     notes: params.notes,
+    ...(params.pickupAddress ? { pickupAddress: params.pickupAddress } : {}),
+    ...(params.deliveryImages && params.deliveryImages.length > 0
+      ? { allowToOpenPackage: true, deliveryImages: [{ type: "ALLOW_TO_OPEN_THE_PACKAGE", images: params.deliveryImages.slice(0, 10) }] }
+      : {}),
     specs: {
-      packageType: "Parcel",
-      size: "SMALL",
+      packageType: params.packageType ?? "SMALL",
       packageDetails: {
         description: params.packageDescription,
         itemsCount: params.itemsCount,
