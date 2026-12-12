@@ -24,7 +24,7 @@ export interface CreateExchangeParams {
   businessReference: string;
   businessLocationId?: string;
   receiver: { firstName: string; lastName: string; phone: string; email?: string };
-  dropOffAddress: { city: string; firstLine: string; districtName?: string };
+  dropOffAddress: { city: string; firstLine: string; districtName?: string; districtId?: string };
   cod: number;
   packageDescription: string;
   itemsCount: number;
@@ -93,8 +93,45 @@ export class BostaService {
     }
   }
 
+  /** Bosta needs a district: look up the city + district ids from Bosta's own lists. */
+  private async resolveDropOff(addr: CreateExchangeParams["dropOffAddress"]): Promise<CreateExchangeParams["dropOffAddress"]> {
+    if (addr.districtId || !addr.districtName) return addr;
+    const norm = (s: unknown) => String(s ?? "").toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g, "");
+    const key = (s: unknown) => norm(s).replace(/6thof|6th|of|city/g, "");
+    const pick = (res: any): any[] => {
+      const d = res?.data?.data ?? res?.data;
+      if (Array.isArray(d)) return d;
+      for (const k of ["list", "cities", "districts", "data"]) if (Array.isArray(d?.[k])) return d[k];
+      return [];
+    };
+    const countryId = process.env.BOSTA_COUNTRY_ID ?? "60e4482c7cb7d4bc4849c4d5";
+    let cities = pick(await this.client.get("/cities", { params: { countryId } }));
+    if (cities.length === 0) cities = pick(await this.client.get("/cities"));
+    const wantCity = norm(addr.city);
+    const city = cities.find((c: any) => [c.name, c.nameAr, c.code, c.alias, c.otherName].some((v) => norm(v) === wantCity));
+    if (!city) {
+      logger.error({ wanted: addr.city, sample: cities.slice(0, 40).map((c: any) => c.name ?? c.code) }, "bosta_city_not_found");
+      throw new Error("Bosta city not found: " + addr.city);
+    }
+    const cityId = city._id ?? city.id ?? city.cityId;
+    const districts = pick(await this.client.get("/cities/" + cityId + "/districts"));
+    const want = norm(addr.districtName);
+    const wantKey = key(addr.districtName);
+    const names = (d: any) => [d.districtName, d.districtOtherName, d.name];
+    const found =
+      districts.find((d: any) => names(d).some((n) => norm(n) === want)) ??
+      districts.find((d: any) => names(d).some((n) => key(n) !== "" && key(n) === wantKey)) ??
+      districts.find((d: any) => names(d).some((n) => key(n) !== "" && wantKey !== "" && (key(n).includes(wantKey) || wantKey.includes(key(n)))));
+    if (!found) {
+      logger.error({ wanted: addr.districtName, cityId, sample: districts.slice(0, 80).map((d: any) => d.districtName ?? d.name) }, "bosta_district_not_found");
+      throw new Error("Bosta district not found: " + addr.districtName);
+    }
+    const { districtName: _dn, ...rest } = addr;
+    return { ...rest, districtId: String(found.districtId ?? found._id ?? found.id) };
+  }
+
   async createExchange(params: CreateExchangeParams): Promise<CreateExchangeResult> {
-    const payload = buildExchangeDeliveryPayload(params);
+    const payload = buildExchangeDeliveryPayload({ ...params, dropOffAddress: await this.resolveDropOff(params.dropOffAddress) });
 
     let res;
     try {
