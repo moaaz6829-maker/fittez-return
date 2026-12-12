@@ -661,6 +661,7 @@ export class ExchangeService {
       }),
     ]);
 
+    const full = await prisma.exchangeRequest.findUniqueOrThrow({ where: { id: request.id } });
     let emailImages: Record<string, string | null> = {};
     try {
       emailImages = await this.shopify.getProductImages(
@@ -685,13 +686,13 @@ export class ExchangeService {
         newImage: emailImages[i.replacementProductId] ?? null,
       })),
       money: {
-        returnedTotal: Number(request.returnedTotal),
-        replacementTotal: Number(request.replacementTotal),
-        fee: Number(request.exchangeFeeEgp),
-        cod: Number(request.cod),
-        credit: Number(request.customerCredit),
-        refundMethod: request.refundMethod,
-        refundMobile: request.refundMobile,
+        returnedTotal: Number(full.returnedTotal),
+        replacementTotal: Number(full.replacementTotal),
+        fee: Number(full.exchangeFeeEgp),
+        cod: Number(full.cod),
+        credit: Number(full.customerCredit),
+        refundMethod: full.refundMethod,
+        refundMobile: full.refundMobile,
       },
     });
   }
