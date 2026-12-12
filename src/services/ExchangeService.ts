@@ -271,7 +271,7 @@ export class ExchangeService {
       const images = await this.shopify
         .getProductImages(itemRows.flatMap((r) => [r.originalProductId, r.replacementProductId]))
         .catch(() => ({} as Record<string, string | null>));
-      void sendExchangeRequested({
+      if (process.env.AUTO_EXCHANGE !== "1") void sendExchangeRequested({
         customerEmail: input.order.customerEmail,
         customerName: input.order.customerName,
         orderName: input.order.orderName,
@@ -416,7 +416,7 @@ export class ExchangeService {
     } catch (err) {
       logger.warn({ err: (err as Error).message }, "exchange_email_images_failed");
     }
-    void sendExchangeApproved({
+    if (process.env.AUTO_EXCHANGE !== "1") void sendExchangeApproved({
       customerEmail: request.customerEmail,
       customerName: request.customerName,
       orderName: request.shopifyOrderName,
