@@ -50,7 +50,7 @@ export class ExchangeServiceError extends Error {
  *  An admin can also reject a pending request (rejectExchange).
  */
 export class ExchangeService {
-  constructor(private shopify: ShopifyService, _bosta?: BostaService) {}
+  constructor(private shopify: ShopifyService, private bosta?: BostaService) {}
 
   /** Step 1: validate + store the request. Nothing is shipped or deducted. */
   async createExchange(input: CreateExchangeInput) {
@@ -298,6 +298,15 @@ export class ExchangeService {
     } catch (err) {
       logger.warn({ err: (err as Error).message }, "exchange_requested_email_failed");
     }
+    // AUTO_EXCHANGE=1: approve + create the Bosta shipment right away, no admin step.
+    if (process.env.AUTO_EXCHANGE === "1") {
+      try {
+        return await this.autoProcess(created.id, input);
+      } catch (err) {
+        // Falls back to the normal manual flow: the request stays REQUESTED for the admin.
+        logger.error({ err: (err as Error).message }, "exchange_auto_process_failed");
+      }
+    }
     return created;
   }
 
@@ -512,6 +521,154 @@ export class ExchangeService {
     });
     return updated;
   }
+  /**
+   * AUTO_EXCHANGE=1: approve immediately (stock check + deduction + email) and,
+   * for real (non-test) requests, create the Bosta Exchange shipment. If Bosta
+   * rejects it, the request simply stays "approved" like in the manual flow, so
+   * the admin can still add a tracking number by hand.
+   */
+  private async autoProcess(exchangeRequestId: string, input: CreateExchangeInput) {
+    await this.approveExchange(exchangeRequestId, {
+      inventoryLocationId: input.inventoryLocationId,
+      inventoryLockLeaseMs: input.inventoryLockLeaseMs,
+    });
+    const request = await prisma.exchangeRequest.findUniqueOrThrow({
+      where: { id: exchangeRequestId },
+      include: { items: true, auditLogs: { where: { action: "EXCHANGE_REQUESTED" } } },
+    });
+    const isTest = request.auditLogs.some((l) => (l.metadata as any)?.testMode === true);
+    if (isTest || !this.bosta || request.status !== "REPLACEMENT_INVENTORY_DEDUCTED") return request;
+
+    try {
+      await this.createBostaShipment(request, input.order);
+    } catch (err: any) {
+      logger.error(
+        { status: err?.response?.status, bostaResponse: err?.response?.data, message: err?.message },
+        "exchange_auto_bosta_failed"
+      );
+      await prisma.auditLog.create({
+        data: {
+          action: "BOSTA_AUTO_CREATE_FAILED",
+          actorType: "SYSTEM",
+          exchangeRequestId,
+          metadata: {
+            httpStatus: err?.response?.status ?? null,
+            message: err?.response?.data?.message ?? err?.message ?? "unknown",
+            // No HTTP response (timeout/network): Bosta may still have created it. Check the Bosta dashboard.
+            mayHaveBeenCreated: !err?.response,
+          },
+        },
+      });
+    }
+    return prisma.exchangeRequest.findUniqueOrThrow({ where: { id: exchangeRequestId } });
+  }
+
+  /** Creates the Bosta Exchange shipment (with product photos), saves the tracking and emails the customer. */
+  private async createBostaShipment(
+    request: {
+      id: string;
+      storeId: string;
+      shopifyOrderName: string;
+      customerName: string | null;
+      customerPhone: string;
+      customerEmail: string | null;
+      governorate: string;
+      businessReference: string;
+      uniqueBusinessReference: string;
+      cod: unknown;
+      items: Array<{
+        originalProductId: string;
+        replacementProductId: string;
+        originalProductTitle: string;
+        originalVariantTitle: string;
+        originalQuantity: number;
+        replacementProductTitle: string;
+        replacementVariantTitle: string;
+        replacementQuantity: number;
+      }>;
+    },
+    order: ShopifyOrderDetails
+  ) {
+    const bosta = this.bosta;
+    if (!bosta) throw new Error("Bosta is not configured.");
+    const settings = await prisma.settings.findUnique({ where: { storeId: request.storeId } });
+
+    // Photos of the new + old product (Bosta rejects "open package" without photos: error 2150).
+    const images = await this.shopify
+      .getProductImages(request.items.flatMap((i) => [i.replacementProductId, i.originalProductId]))
+      .catch(() => ({} as Record<string, string | null>));
+    const photoUrls = Array.from(
+      new Set(
+        request.items
+          .flatMap((i) => [images[i.replacementProductId], images[i.originalProductId]])
+          .filter((u): u is string => !!u)
+          .map((u) => u.split("?")[0])
+      )
+    ).slice(0, 10);
+
+    const addr = order.shippingAddress;
+    const nameParts = (request.customerName ?? addr?.name ?? "Customer").trim().split(/\s+/);
+    const result = await bosta.createExchange({
+      businessReference: request.businessReference,
+      businessLocationId: settings?.bostaBusinessLocationId ?? undefined,
+      receiver: {
+        firstName: nameParts[0] || "Customer",
+        lastName: nameParts.slice(1).join(" ") || "-",
+        phone: request.customerPhone.replace(/\D/g, "").replace(/^20/, "0"),
+        email: request.customerEmail ?? undefined,
+      },
+      dropOffAddress: {
+        city: addr?.province ?? request.governorate,
+        firstLine: [addr?.address1, addr?.address2, addr?.city].filter(Boolean).join(", ") || "-",
+      },
+      cod: Number(request.cod),
+      packageDescription: request.items
+        .map((i) => i.replacementProductTitle + " (" + i.replacementVariantTitle + ") x" + i.replacementQuantity)
+        .join(" | ")
+        .slice(0, 200),
+      itemsCount: request.items.reduce((s, i) => s + i.replacementQuantity, 0),
+      deliveryImages: photoUrls,
+      notes:
+        "Exchange for order " + request.shopifyOrderName + ". Collect from customer: " +
+        request.items
+          .map((i) => i.originalProductTitle + " (" + i.originalVariantTitle + ") x" + i.originalQuantity)
+          .join(" | "),
+    });
+
+    const tracking = String(result.bostaTrackingNumber);
+    await prisma.$transaction([
+      prisma.bostaShipment.create({
+        data: {
+          exchangeRequestId: request.id,
+          bostaShipmentId: String(result.bostaShipmentId),
+          bostaTrackingNumber: tracking,
+          businessReference: request.businessReference,
+          uniqueBusinessReference: request.uniqueBusinessReference,
+          rawCreateResponse: result.rawResponse as any,
+        },
+      }),
+      prisma.exchangeRequest.update({
+        where: { id: request.id },
+        data: {
+          bostaShipmentId: String(result.bostaShipmentId),
+          bostaTrackingNumber: tracking,
+          status: "REPLACEMENT_SHIPPED",
+          auditLogs: {
+            create: { action: "MARKED_OUT_FOR_DELIVERY", actorType: "SYSTEM", metadata: { auto: true } },
+          },
+        },
+      }),
+    ]);
+
+    void sendExchangeOutForDelivery({
+      customerEmail: request.customerEmail,
+      customerName: request.customerName,
+      orderName: request.shopifyOrderName,
+      trackingNumber: tracking,
+    });
+  }
+
+
 
   /** Admin rejects a pending request. Nothing was shipped or deducted. */
   async rejectExchange(exchangeRequestId: string, notes?: string) {
