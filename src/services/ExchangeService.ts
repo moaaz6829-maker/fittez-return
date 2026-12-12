@@ -661,11 +661,38 @@ export class ExchangeService {
       }),
     ]);
 
+    let emailImages: Record<string, string | null> = {};
+    try {
+      emailImages = await this.shopify.getProductImages(
+        request.items.flatMap((i) => [i.originalProductId, i.replacementProductId])
+      );
+    } catch (err) {
+      logger.warn({ err: (err as Error).message }, "exchange_email_images_failed");
+    }
     void sendExchangeOutForDelivery({
       customerEmail: request.customerEmail,
       customerName: request.customerName,
       orderName: request.shopifyOrderName,
       trackingNumber: tracking,
+      pairs: request.items.map((i) => ({
+        oldTitle: i.originalProductTitle,
+        oldVariant: i.originalVariantTitle,
+        oldQty: i.originalQuantity,
+        oldImage: emailImages[i.originalProductId] ?? null,
+        newTitle: i.replacementProductTitle,
+        newVariant: i.replacementVariantTitle,
+        newQty: i.replacementQuantity,
+        newImage: emailImages[i.replacementProductId] ?? null,
+      })),
+      money: {
+        returnedTotal: Number(request.returnedTotal),
+        replacementTotal: Number(request.replacementTotal),
+        fee: Number(request.exchangeFeeEgp),
+        cod: Number(request.cod),
+        credit: Number(request.customerCredit),
+        refundMethod: request.refundMethod,
+        refundMobile: request.refundMobile,
+      },
     });
   }
 
