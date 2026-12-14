@@ -59,6 +59,8 @@
       stRefund1: "Under review", stRefund2: "Approved", stRefund3: "Refund sent",
       stExchange1: "Under review", stExchange2: "Approved – shipment booked", stExchange3: "Out for delivery",
       current: "Current step",
+s_PENDING: "Under review", s_PENDING_APPROVAL: "Under review", s_APPROVED: "Approved", s_REPLACEMENT_INVENTORY_DEDUCTED: "Approved – preparing your shipment", s_REPLACEMENT_SHIPPED: "Out for delivery", s_REFUND_SENT: "Refund sent", s_OTHER: "Received",
+doneExchangeAuto: "Your exchange is confirmed. Your new item will ship as soon as possible. We emailed you the details and your tracking number.",
       item: "Item", type: "Type", total: "Items"
     },
     ar: {
@@ -118,6 +120,8 @@
       stRefund1: "قيد المراجعة", stRefund2: "تمت الموافقة", stRefund3: "تم إرسال الفلوس",
       stExchange1: "قيد المراجعة", stExchange2: "تمت الموافقة – تم حجز الشحنة", stExchange3: "الأوردر في الطريق",
       current: "الخطوة الحالية",
+s_PENDING: "قيد المراجعة", s_PENDING_APPROVAL: "قيد المراجعة", s_APPROVED: "تمت الموافقة", s_REPLACEMENT_INVENTORY_DEDUCTED: "تمت الموافقة – بنجهز الشحنة", s_REPLACEMENT_SHIPPED: "الأوردر في الطريق", s_REFUND_SENT: "تم إرسال الفلوس", s_OTHER: "تم الاستلام",
+doneExchangeAuto: "تم تأكيد الاستبدال. القطعة الجديدة هتتشحن في أسرع وقت. بعتنالك التفاصيل ورقم التتبع على الإيميل.",
       item: "القطعة", type: "النوع", total: "القطع"
     }
   };
@@ -662,12 +666,26 @@ return h("div", {}, kids);
     var r = state.result || {};
     var isEx = state.type === "exchange";
     var dl = h("dl", { class: "summary" }, []);
-    if (r.id) { dl.appendChild(h("dt", { text: t("reqNo") })); dl.appendChild(h("dd", { text: String(r.id) })); }
+    var its = selected();
+if (its.length) {
+dl.appendChild(h("dt", { text: t("total") }));
+its.forEach(function (c) {
+var line = c.it.productTitle + (c.it.variantTitle && c.it.variantTitle !== "Default Title" ? " — " + c.it.variantTitle : "") + " x" + c.s.qty;
+if (isEx) {
+var sl = state.sizes[c.s.replProductId || c.it.productId];
+var nv = Array.isArray(sl) ? sl.filter(function (x) { return x.variantId === c.s.variantId; })[0] : null;
+var nn = c.s.replProductId && c.s.replProductId !== c.it.productId ? c.s.replTitle : "";
+if (nv || nn) line += " → " + (nn ? nn + (nv ? " — " : "") : "") + (nv ? nv.title : "");
+}
+dl.appendChild(h("dd", { text: line }));
+});
+}
+if (r.id) { dl.appendChild(h("dt", { text: t("reqNo") })); dl.appendChild(h("dd", { text: String(r.id) })); }
     if (r.bostaTrackingNumber) { dl.appendChild(h("dt", { text: t("tracking") })); dl.appendChild(h("dd", { class: "big", text: String(r.bostaTrackingNumber) })); }
-    if (r.status) { dl.appendChild(h("dt", { text: t("status") })); dl.appendChild(h("dd", { text: String(r.status) })); }
+    if (r.status) { var stK = "s_" + String(r.status); var stT = t(stK); if (stT === stK) stT = t("s_OTHER"); dl.appendChild(h("dt", { text: t("status") })); dl.appendChild(h("dd", { text: stT })); }
     return h("div", { class: "card" }, [
       h("h2", { class: "ok", text: t("done") }),
-      h("p", { text: isEx ? t("doneExchange") : t("doneRefund") }),
+      h("p", { text: isEx ? (r.bostaTrackingNumber ? t("doneExchangeAuto") : t("doneExchange")) : t("doneRefund") }),
       dl,
       h("button", { type: "button", class: "btn", text: t("another"), onclick: function () { reset(); render(); } })
     ]);
