@@ -979,6 +979,190 @@ async function handleTestBostaConnection() {
   }
 }
 
+// ---------- admin: new exchange request (skips every customer rule) ----------
+
+var nr = { order: null, sel: {}, sizes: {}, results: {}, done: null };
+
+async function nrFind() {
+  var num = document.getElementById("nrOrder").value.trim().replace("#", "");
+  var box = document.getElementById("nrContainer");
+  if (!num) { showError("Enter the order number."); return; }
+  box.innerHTML = '<p class="loading">Loading…</p>';
+  try {
+    var o = await fittezApi("/api/admin/orders/lookup?orderNumber=" + encodeURIComponent(num));
+    nr.order = o; nr.sel = {}; nr.sizes = {}; nr.results = {}; nr.done = null;
+    o.items.forEach(function (it, i) {
+      nr.sel[i] = { include: o.items.length === 1, qty: it.quantity, rp: it.productId, rt: "", variantId: "", armed: false };
+    });
+    if (o.items.length === 1) nrLoadSizes(o.items[0].productId);
+    clearBanners();
+    nrRender();
+  } catch (err) {
+    box.innerHTML = "";
+    showError(err.message);
+  }
+}
+
+async function nrLoadSizes(pid) {
+  if (nr.sizes[pid]) return;
+  nr.sizes[pid] = "loading";
+  nrRender();
+  try {
+    var data = await fittezApi("/api/exchanges/utils/replacement-availability?productId=" + encodeURIComponent(pid));
+    var list = Array.isArray(data) ? data : (data && data.variants) || [];
+    nr.sizes[pid] = list.length ? list : "none";
+  } catch (e) {
+    nr.sizes[pid] = "none";
+  }
+  nrRender();
+}
+
+function nrRender() {
+  var box = document.getElementById("nrContainer");
+  if (nr.done) {
+    var d = nr.done;
+    box.innerHTML =
+      '<div class="card"><h3>Request created</h3>' +
+      "<p>Order " + escapeHtml(d.shopifyOrderName || "") + " · " + badge(d.status) + "</p>" +
+      (d.bostaTrackingNumber ? "<p>Tracking: " + trackLink(d.bostaTrackingNumber) + "</p>" : '<p class="muted">No Bosta tracking yet. Check the Exchanges tab.</p>') +
+      '<button id="nrAgain" class="btn btn-primary">New request</button></div>';
+    wireCopyButtons(box);
+    document.getElementById("nrAgain").addEventListener("click", function () {
+      nr.order = null; nr.done = null; box.innerHTML = "";
+      document.getElementById("nrOrder").value = "";
+    });
+    return;
+  }
+  if (!nr.order) { box.innerHTML = ""; return; }
+  var o = nr.order;
+  var html = '<div class="card"><p><strong>Order ' + escapeHtml(o.orderName) + "</strong> · " + escapeHtml(o.customerName || "") +
+    ' <span class="muted">' + escapeHtml(o.customerPhone || "no phone on order") + " · " + escapeHtml(o.governorate || "no governorate") + "</span></p>";
+  o.items.forEach(function (it, i) {
+    var s = nr.sel[i];
+    var title = productName(it.productTitle) + (it.variantTitle && it.variantTitle !== "Default Title" ? " — " + it.variantTitle : "");
+    html += '<div class="request-card" style="margin:8px 0">' +
+      '<label><input type="checkbox" data-nr="inc" data-i="' + i + '"' + (s.include ? " checked" : "") + "> <strong>" + escapeHtml(title) + "</strong></label>" +
+      ' <span class="muted">' + escapeHtml(it.price) + " EGP × " + it.quantity + (it.onSale ? " · flash sale item" : "") + "</span>";
+    if (s.include) {
+      var sz = nr.sizes[s.rp];
+      html += '<div class="form-row"><label>Quantity</label><input type="number" min="1" data-nr="qty" data-i="' + i + '" value="' + s.qty + '" style="width:80px"></div>';
+      html += '<div class="form-row"><label>Replace with: ' + escapeHtml(s.rt || "same product") + "</label>";
+      html += '<input type="search" placeholder="Search another product…" data-nr="search" data-i="' + i + '">';
+      html += '<div id="nrRes' + i + '"></div>';
+      if (s.rp !== it.productId) html += '<button class="btn btn-ghost btn-small" data-nr="same" data-i="' + i + '">Back to same product</button>';
+      if (sz === "loading" || !sz) html += '<p class="muted">Loading sizes…</p>';
+      else if (sz === "none") html += '<p class="muted">No variants found.</p>';
+      else {
+        html += '<select data-nr="variant" data-i="' + i + '"><option value="">— new size / variant —</option>' +
+          sz.map(function (v) {
+            return '<option value="' + escapeHtml(v.variantId) + '"' + (s.variantId === v.variantId ? " selected" : "") + ">" +
+              escapeHtml(v.title) + (v.inStock ? "" : " (out of stock)") + "</option>";
+          }).join("") + "</select>";
+      }
+      html += "</div>";
+    }
+    html += "</div>";
+  });
+  html += '<button id="nrSubmit" class="btn btn-primary">Create exchange</button></div>';
+  box.innerHTML = html;
+
+  box.querySelectorAll("[data-nr]").forEach(function (el) {
+    var kind = el.getAttribute("data-nr");
+    var i = parseInt(el.getAttribute("data-i"), 10);
+    var s = nr.sel[i];
+    var it = nr.order.items[i];
+    if (kind === "inc") el.addEventListener("change", function () {
+      s.include = el.checked;
+      if (s.include) nrLoadSizes(s.rp); else nrRender();
+    });
+    if (kind === "qty") el.addEventListener("change", function () { s.qty = Math.max(1, parseInt(el.value, 10) || 1); });
+    if (kind === "variant") el.addEventListener("change", function () { s.variantId = el.value; });
+    if (kind === "same") el.addEventListener("click", function () { s.rp = it.productId; s.rt = ""; s.variantId = ""; nrLoadSizes(s.rp); nrRender(); });
+    if (kind === "search") {
+      var timer = null;
+      el.addEventListener("input", function () {
+        clearTimeout(timer);
+        timer = setTimeout(function () { nrSearch(i, el.value); }, 350);
+      });
+    }
+  });
+  o.items.forEach(function (it, i) { nrDrawResults(i); });
+  document.getElementById("nrSubmit").addEventListener("click", nrSubmit);
+}
+
+async function nrSearch(i, q) {
+  var out = document.getElementById("nrRes" + i);
+  if (!q.trim()) { nr.results[i] = []; nrDrawResults(i); return; }
+  try {
+    var list = await fittezApi("/api/catalog/search?q=" + encodeURIComponent(q.trim()));
+    nr.results[i] = Array.isArray(list) ? list.slice(0, 8) : [];
+  } catch (e) {
+    nr.results[i] = [];
+    if (out) out.innerHTML = '<span class="muted">Search failed: ' + escapeHtml(e.message) + "</span>";
+    return;
+  }
+  nrDrawResults(i);
+}
+
+function nrDrawResults(i) {
+  var out = document.getElementById("nrRes" + i);
+  if (!out) return;
+  var list = nr.results[i] || [];
+  out.innerHTML = list.map(function (p, k) {
+    return '<button class="btn btn-secondary btn-small" data-pick="' + k + '" style="margin:2px">' + escapeHtml(p.title) + " · " + escapeHtml(p.price) + " EGP</button>";
+  }).join("");
+  out.querySelectorAll("button[data-pick]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var p = list[parseInt(b.getAttribute("data-pick"), 10)];
+      var s = nr.sel[i];
+      s.rp = p.productId; s.rt = p.title; s.variantId = "";
+      nr.results[i] = [];
+      nrLoadSizes(s.rp);
+      nrRender();
+    });
+  });
+}
+
+async function nrSubmit() {
+  var btn = document.getElementById("nrSubmit");
+  var items = [];
+  for (var i = 0; i < nr.order.items.length; i++) {
+    var s = nr.sel[i];
+    if (!s.include) continue;
+    if (!s.variantId) { showError("Choose the new size / variant for every ticked item."); return; }
+    items.push({
+      originalLineItemId: nr.order.items[i].lineItemId, originalQuantity: s.qty,
+      replacementProductId: s.rp, replacementVariantId: s.variantId, replacementQuantity: s.qty
+    });
+  }
+  if (!items.length) { showError("Tick at least one item."); return; }
+  if (btn.getAttribute("data-armed") !== "1") {
+    btn.setAttribute("data-armed", "1");
+    btn.textContent = "Click again to confirm";
+    setTimeout(function () { if (btn.isConnected) { btn.removeAttribute("data-armed"); btn.textContent = "Create exchange"; } }, 5000);
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = "Creating…";
+  try {
+    var res = await fittezApi("/api/admin/exchanges/create", {
+      method: "POST",
+      body: { orderNumber: nr.order.orderName.replace("#", ""), phone: document.getElementById("nrPhone").value.trim() || undefined, items: items }
+    });
+    nr.done = res;
+    state.loaded.exchanges = false;
+    state.exchanges = null;
+    state.loaded.analytics = false;
+    clearBanners();
+    nrRender();
+  } catch (err) {
+    showError(err.message);
+    btn.disabled = false;
+    btn.removeAttribute("data-armed");
+    btn.textContent = "Create exchange";
+  }
+}
+
 // ---------- init ----------
 
 function init() {
@@ -1006,6 +1190,7 @@ function init() {
   document.getElementById("refreshShippingRates").addEventListener("click", loadShippingRates);
   document.getElementById("testModeToggle").addEventListener("change", handleTestModeToggle);
   document.getElementById("testBostaConnection").addEventListener("click", handleTestBostaConnection);
+  document.getElementById("nrFind").addEventListener("click", nrFind);
 
   // Settings are fetched once up front purely to populate the header's
   // Test Mode toggle/badge, even if the Settings tab is never opened.
