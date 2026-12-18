@@ -28,6 +28,8 @@ export interface CreateExchangeInput {
   refundMobile?: string;
   inventoryLocationId: string;
   inventoryLockLeaseMs: number;
+  /** Admin-created request: skips every customer rule (window, sale items, open request, quantity, refund details). */
+  adminOverride?: boolean;
 }
 
 const PENDING = ["REQUESTED", "ELIGIBILITY_CHECKED", "BOSTA_CREATION_AMBIGUOUS"];
@@ -64,7 +66,7 @@ export class ExchangeService {
       new Date(),
       input.testModeEnabled
     );
-    if (!eligibility.eligible) {
+    if (!input.adminOverride && !eligibility.eligible) {
       throw new ExchangeServiceError(
         eligibility.reason === "NOT_DELIVERED"
           ? "This order is not eligible yet because it has not been delivered."
@@ -93,7 +95,7 @@ export class ExchangeService {
     const openRefund = await prisma.refundRequest.findFirst({
       where: { shopifyOrderId: input.order.orderId, status: { in: ["PENDING", "APPROVED", "REFUNDED"] } },
     });
-    if (openExchange || openRefund) {
+    if (!input.adminOverride && (openExchange || openRefund)) {
       throw new ExchangeServiceError(
         "We're already working on a request for this order.",
         "ALREADY_OPEN"
@@ -131,7 +133,7 @@ export class ExchangeService {
         throw new ExchangeServiceError("Invalid original item selection.", "INVALID_ORIGINAL_ITEM");
       }
 
-      if (EligibilityService.isSaleItem(originalLineItem.compareAtPrice)) {
+      if (!input.adminOverride && EligibilityService.isSaleItem(originalLineItem.compareAtPrice)) {
         throw new ExchangeServiceError(
           "This item is on sale and is not eligible for refund or exchange",
           "SALE_ITEM_NOT_ELIGIBLE"
@@ -142,7 +144,7 @@ export class ExchangeService {
         originalLineItem.lineItemId,
         originalLineItem.quantity
       );
-      if (requested.originalQuantity < 1 || requested.originalQuantity > remaining) {
+      if (requested.originalQuantity < 1 || (!input.adminOverride && requested.originalQuantity > remaining)) {
         throw new ExchangeServiceError(
           "The requested quantity is no longer available for exchange.",
           "QUANTITY_UNAVAILABLE"
@@ -162,7 +164,7 @@ export class ExchangeService {
         throw new ExchangeServiceError("Invalid replacement variant.", "INVALID_REPLACEMENT_VARIANT");
       }
 
-      if (EligibilityService.isSaleItem(replacementVariant.compareAtPrice)) {
+      if (!input.adminOverride && EligibilityService.isSaleItem(replacementVariant.compareAtPrice)) {
         throw new ExchangeServiceError(
           "This item is on sale and is not eligible for refund or exchange",
           "SALE_ITEM_NOT_ELIGIBLE"
@@ -170,6 +172,7 @@ export class ExchangeService {
       }
 
       if (
+        !input.adminOverride &&
         originalLineItem.productId === requested.replacementProductId &&
         originalLineItem.variantId === requested.replacementVariantId
       ) {
@@ -219,7 +222,7 @@ export class ExchangeService {
       replacementTotalEgp,
     });
 
-    if (pricing.customerCredit > 0 && (!input.refundMethod || !input.refundMobile)) {
+    if (!input.adminOverride && pricing.customerCredit > 0 && (!input.refundMethod || !input.refundMobile)) {
       throw new ExchangeServiceError(
         "A refund method and mobile number are required when a credit is owed to the customer.",
         "REFUND_METHOD_REQUIRED"
@@ -260,7 +263,7 @@ export class ExchangeService {
           create: {
             action: "EXCHANGE_REQUESTED",
             actorType: "CUSTOMER",
-            metadata: { orderId: input.order.orderId, testMode: input.testModeEnabled },
+            metadata: { orderId: input.order.orderId, testMode: input.testModeEnabled, adminOverride: !!input.adminOverride },
           },
         },
       },
@@ -331,6 +334,7 @@ export class ExchangeService {
 
     // Requests created while Test Mode was on never touch the real stock.
     const isTest = request.auditLogs.some((l) => (l.metadata as any)?.testMode === true);
+    const adminOverride = request.auditLogs.some((l) => (l.metadata as any)?.adminOverride === true);
 
     const order = await this.shopify.getOrderByName(request.shopifyOrderName);
     if (!order) {
@@ -341,7 +345,7 @@ export class ExchangeService {
       const line = order.lineItems.find((l) => l.lineItemId === item.originalLineItemId);
       if (!line) throw new ExchangeServiceError("Original item not found on the order.", "INVALID_ORIGINAL_ITEM");
       const remaining = await InventoryService.getRemainingEligibleQuantity(line.lineItemId, line.quantity);
-      if (item.originalQuantity > remaining) {
+      if (!adminOverride && item.originalQuantity > remaining) {
         throw new ExchangeServiceError(
           "The requested quantity is no longer available for exchange.",
           "QUANTITY_UNAVAILABLE"
