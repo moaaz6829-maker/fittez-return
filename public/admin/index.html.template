@@ -27,6 +27,7 @@
       <button class="tab-btn active" data-tab="analytics">Analytics</button>
       <button class="tab-btn" data-tab="refunds">Refunds</button>
       <button class="tab-btn" data-tab="exchanges">Exchanges</button>
+      <button class="tab-btn" data-tab="newrequest">New request</button>
       <button class="tab-btn" data-tab="settings">Settings</button>
     </nav>
 
@@ -77,6 +78,19 @@
         <div id="exchangesContainer" class="table-container">
           <p class="loading">Loading…</p>
         </div>
+      </section>
+
+      <section id="tab-newrequest" class="tab-panel">
+        <div class="panel-header">
+          <h2>New exchange request (admin)</h2>
+        </div>
+        <div class="card">
+          <p class="muted">Admin exchange: every customer rule is skipped (3-day window, delivered check, sale items, open request).</p>
+          <div class="form-row"><label>Order number</label><input type="text" id="nrOrder" placeholder="e.g. 10192" /></div>
+          <div class="form-row"><label>Customer mobile</label><input type="tel" id="nrPhone" placeholder="01xxxxxxxxx" /></div>
+          <button id="nrFind" class="btn btn-primary">Find order</button>
+        </div>
+        <div id="nrContainer"></div>
       </section>
 
       <section id="tab-settings" class="tab-panel">
