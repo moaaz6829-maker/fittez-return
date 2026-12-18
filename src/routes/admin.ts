@@ -1,5 +1,6 @@
 import { Router, Request, Response, NextFunction } from "express";
 import { z } from "zod";
+import { v4 as uuidv4 } from "uuid";
 import { prisma } from "../lib/db";
 import { getShopifyServiceForRequest, getBostaService } from "../lib/shopifyContext";
 import { ExchangeService } from "../services/ExchangeService";
@@ -391,6 +392,104 @@ router.get(
         })),
       }))
     );
+  })
+);
+
+/** GET /api/admin/orders/lookup?orderNumber=1234 -- every line item of the order, nothing filtered. */
+router.get(
+  "/orders/lookup",
+  asyncHandler(async (req, res) => {
+    const orderNumber = String(req.query.orderNumber ?? "").trim();
+    if (!orderNumber) return res.status(400).json({ error: "Enter an order number." });
+    const order = await getShopifyServiceForRequest(req).getOrderByName(orderNumber);
+    if (!order) return res.status(404).json({ error: "Order not found." });
+    return res.json({
+      orderName: order.orderName,
+      customerName: order.customerName,
+      customerPhone: order.customerPhoneE164 ?? null,
+      governorate: order.shippingAddress?.province ?? null,
+      items: order.lineItems.map((li) => ({
+        lineItemId: li.lineItemId,
+        productId: li.productId,
+        variantId: li.variantId,
+        productTitle: li.productTitle,
+        variantTitle: li.variantTitle,
+        quantity: li.quantity,
+        price: li.price,
+        onSale: Number(li.compareAtPrice ?? 0) > 0,
+      })),
+    });
+  })
+);
+
+const adminCreateSchema = z.object({
+  orderNumber: z.string().min(1).max(20),
+  phone: z.string().max(30).optional(),
+  items: z
+    .array(
+      z.object({
+        originalLineItemId: z.string().min(1),
+        originalQuantity: z.number().int().min(1),
+        replacementProductId: z.string().min(1),
+        replacementVariantId: z.string().min(1),
+        replacementQuantity: z.number().int().min(1),
+      })
+    )
+    .min(1),
+  refundMethod: z.enum(["E_WALLET", "INSTAPAY"]).optional(),
+  refundMobile: z.string().max(30).optional(),
+});
+
+/**
+ * POST /api/admin/exchanges/create
+ * Admin-created exchange: order number + mobile. Skips EVERY customer rule
+ * (3-day window, delivered check, sale items, open request, quantity left).
+ */
+router.post(
+  "/exchanges/create",
+  asyncHandler(async (req, res) => {
+    const parsed = adminCreateSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "Please fill the order number and pick the items." });
+    const settings = await getOrCreateSettings(req.storeId!);
+    if (!settings.inventoryLocationId) {
+      return res.status(500).json({ error: "Inventory location not configured." });
+    }
+    const shopify = getShopifyServiceForRequest(req);
+    let order = await shopify.getOrderByName(parsed.data.orderNumber);
+    if (!order) return res.status(404).json({ error: "Order not found." });
+    const digits = (parsed.data.phone ?? "").replace(/\D/g, "");
+    if (digits.length >= 10) {
+      const e164 = digits.startsWith("20") ? "+" + digits : digits.startsWith("0") ? "+20" + digits.slice(1) : "+20" + digits;
+      order = { ...order, customerPhoneE164: e164 };
+    }
+    const service = new ExchangeService(shopify, getBostaService());
+    try {
+      const result = await service.createExchange({
+        storeId: req.storeId!,
+        order,
+        testModeEnabled: settings.testModeEnabled,
+        idempotencyKey: uuidv4(),
+        items: parsed.data.items,
+        refundMethod: parsed.data.refundMethod,
+        refundMobile: parsed.data.refundMobile,
+        inventoryLocationId: settings.inventoryLocationId,
+        inventoryLockLeaseMs: settings.inventoryLockLeaseMs,
+        adminOverride: true,
+      });
+      await prisma.adminAction.create({
+        data: {
+          storeId: req.storeId!,
+          adminId: req.adminId!,
+          action: "ADMIN_CREATE_EXCHANGE",
+          targetType: "ExchangeRequest",
+          targetId: result.id,
+          notes: parsed.data.orderNumber,
+        },
+      });
+      return res.json(result);
+    } catch (err) {
+      return res.status(422).json({ error: (err as Error).message });
+    }
   })
 );
 
