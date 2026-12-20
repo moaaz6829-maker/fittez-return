@@ -57,6 +57,15 @@ export async function runDeliveryCheck(): Promise<void> {
       });
       logger.info({ exchangeRequestId: ex.id }, "exchange_auto_delivered");
     } catch (err) {
+      // Bosta no longer knows this shipment (deleted test shipment): close TEST requests quietly so they stop being re-checked.
+      if ((err as any)?.response?.status === 404 && ex.inventoryStatus === "NOT_APPLICABLE") {
+        await prisma.exchangeRequest.update({
+          where: { id: ex.id },
+          data: { status: "REJECTED", auditLogs: { create: { action: "TEST_SHIPMENT_NOT_FOUND_AUTO_CLOSED", actorType: "SYSTEM" } } },
+        });
+        logger.info({ exchangeRequestId: ex.id }, "exchange_test_auto_closed");
+        continue;
+      }
       logger.warn({ exchangeRequestId: ex.id, err: (err as Error).message }, "delivery_check_failed");
     }
   }
