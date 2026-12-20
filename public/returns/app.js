@@ -59,6 +59,8 @@
       stRefund1: "Under review", stRefund2: "Approved", stRefund3: "Refund sent",
       stExchange1: "Under review", stExchange2: "Approved – shipment booked", stExchange3: "Out for delivery",
       current: "Current step",
+      e_WINDOW_EXPIRED: "Sorry, the 3-day window to return or exchange this order has ended.",
+      e_NOT_DELIVERED: "This order has not been delivered yet, so it cannot be returned or exchanged yet.",
 s_PENDING: "Under review", s_PENDING_APPROVAL: "Under review", s_APPROVED: "Approved", s_REPLACEMENT_INVENTORY_DEDUCTED: "Approved – preparing your shipment", s_REPLACEMENT_SHIPPED: "Out for delivery", s_REFUND_SENT: "Refund sent", s_OTHER: "Received",
 doneExchangeAuto: "Your exchange is confirmed. Your new item will ship as soon as possible. We emailed you the details and your tracking number.",
       item: "Item", type: "Type", total: "Items"
@@ -120,6 +122,8 @@ doneExchangeAuto: "Your exchange is confirmed. Your new item will ship as soon a
       stRefund1: "قيد المراجعة", stRefund2: "تمت الموافقة", stRefund3: "تم إرسال الفلوس",
       stExchange1: "قيد المراجعة", stExchange2: "تمت الموافقة – تم حجز الشحنة", stExchange3: "الأوردر في الطريق",
       current: "الخطوة الحالية",
+      e_WINDOW_EXPIRED: "للأسف المدة المسموحة للاسترجاع أو الاستبدال (3 أيام من الاستلام) انتهت.",
+      e_NOT_DELIVERED: "الأوردر ده لسه ما اتسلمش، فمش هينفع يتسترجع أو يتبدل دلوقتي.",
 s_PENDING: "قيد المراجعة", s_PENDING_APPROVAL: "قيد المراجعة", s_APPROVED: "تمت الموافقة", s_REPLACEMENT_INVENTORY_DEDUCTED: "تمت الموافقة – بنجهز الشحنة", s_REPLACEMENT_SHIPPED: "الأوردر في الطريق", s_REFUND_SENT: "تم إرسال الفلوس", s_OTHER: "تم الاستلام",
 doneExchangeAuto: "تم تأكيد الاستبدال. القطعة الجديدة هتتشحن في أسرع وقت. بعتنالك التفاصيل ورقم التتبع على الإيميل.",
       item: "القطعة", type: "النوع", total: "القطع"
@@ -209,7 +213,7 @@ doneExchangeAuto: "تم تأكيد الاستبدال. القطعة الجديد
       try {
         var data = await api("POST", "/api/orders/verify", { orderNumber: state.orderNumber, phone: state.phone });
         state.order = data;
-        if (!data.eligible) { state.error = data.eligibilityReason || t("notEligible"); }
+        if (!data.eligible) { state.error = (function (k) { var m = t(k); return m === k ? t("notEligible") : m; })("e_" + data.eligibilityReason); }
         else if ((!data.items || !data.items.length) && !(data.blockedItems && data.blockedItems.length)) { state.error = t("noItems"); }
         else {
           var mine = null;
