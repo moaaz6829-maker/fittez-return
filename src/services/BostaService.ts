@@ -107,7 +107,14 @@ export class BostaService {
     const countryId = process.env.BOSTA_COUNTRY_ID ?? "60e4482c7cb7d4bc4849c4d5";
     let cities = pick(await this.client.get("/cities", { params: { countryId } }));
     if (cities.length === 0) cities = pick(await this.client.get("/cities"));
-    const wantCity = norm(addr.city);
+    // Shopify province names -> Bosta city names (Bosta has no "6th of October" or "Helwan" city).
+    const CITY_ALIASES: Record<string, string> = {
+      "6thofoctober": "giza", "6thofoctobercity": "giza", "october": "giza", "helwan": "cairo",
+      "asyut": "assuit", "benisuef": "banisuif", "beheira": "behira", "qalyubia": "elkalioubia",
+      "qalubiya": "elkalioubia", "faiyum": "fayoum", "kafrelsheikh": "kafralsheikh", "minya": "menya",
+      "alsharqia": "sharqia", "aldakahlia": "dakahlia", "algharbia": "gharbia", "almonufia": "monufia",
+    };
+    const wantCity = CITY_ALIASES[norm(addr.city)] ?? norm(addr.city);
     const city = cities.find((c: any) => [c.name, c.nameAr, c.code, c.alias, c.otherName].some((v) => norm(v) === wantCity));
     if (!city) {
       logger.error({ wanted: addr.city, sample: cities.slice(0, 40).map((c: any) => c.name ?? c.code) }, "bosta_city_not_found");
