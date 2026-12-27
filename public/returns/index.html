@@ -3,23 +3,62 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#000000" />
   <title>FITTEZ — Return or Exchange</title>
+  <link rel="icon" type="image/png" href="/returns/favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&family=Cairo:wght@400;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/returns/styles.css" />
 </head>
 <body>
+  <!-- Header, menu and footer mirror the live fittez.com theme. -->
+  <div class="announce"><span id="announce"></span></div>
+
   <header class="top">
-    <a class="back" id="backToStore" href="https://fittez.com">FITTEZ</a>
-    <button type="button" id="langBtn" class="lang">العربية</button>
+    <div class="top-side">
+      <button type="button" id="menuBtn" class="icon-btn menu-btn" aria-expanded="false" aria-controls="siteNav">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18M3 12h18M3 17h18" /></svg>
+      </button>
+      <a class="icon-btn search-btn" id="searchLink" href="https://fittez.com/search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg>
+      </a>
+    </div>
+    <a class="logo" href="https://fittez.com"><img src="/returns/logo.png" alt="FITTEZ" width="560" height="272" /></a>
+    <div class="top-side end">
+      <button type="button" id="langBtn" class="lang">العربية</button>
+      <a class="icon-btn" id="cartLink" href="https://fittez.com/cart">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v10.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 18.5zM8.5 8V6.5a3.5 3.5 0 0 1 7 0V8" /></svg>
+      </a>
+    </div>
   </header>
+
+  <nav class="nav" id="siteNav">
+    <a id="navHome" href="https://fittez.com/"></a>
+    <a id="navShop" href="https://fittez.com/collections/all"></a>
+    <a id="navContact" href="https://www.instagram.com/fittez.store" target="_blank" rel="noopener"></a>
+    <a id="navReturns" class="on" href="/returns/" aria-current="page"></a>
+  </nav>
 
   <main class="wrap">
     <h1 id="title">Return or Exchange</h1>
     <p class="sub" id="subtitle"></p>
     <div id="app"></div>
   </main>
+
+  <footer class="foot">
+    <div class="foot-in">
+      <span>© <span id="year"></span> <a href="https://fittez.com">Fittez Store</a> <a class="policy" id="policyLink" href="https://fittez.com/policies/refund-policy"></a></span>
+      <span class="social">
+        <a href="https://instagram.com/fittez.store" target="_blank" rel="noopener" aria-label="Instagram">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5" /><circle cx="12" cy="12" r="4" /><path d="M16.8 7.2h.01" /></svg>
+        </a>
+        <a href="https://tiktok.com/@fittez.store" target="_blank" rel="noopener" aria-label="TikTok">
+          <svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 3h-3.2v12.2a2.4 2.4 0 1 1-2.4-2.4c.25 0 .5.04.72.11V9.6a5.7 5.7 0 1 0 4.9 5.6V9a7 7 0 0 0 4 1.25V7.1a4.1 4.1 0 0 1-4.02-4.1z" /></svg>
+        </a>
+      </span>
+    </div>
+  </footer>
 
   <script src="/returns/app.js"></script>
 </body>

@@ -3,6 +3,9 @@
 
   var T = {
     en: {
+      navHome: "Home", navShop: "Shop", navContact: "Contact", navReturns: "Refund or exchange",
+      policy: "Refund policy", menu: "Menu", search: "Search", cart: "Cart",
+      announce1: "3-day return or swap", announce2: "Ships in 1–2 working days",
       title: "Return or Exchange",
       subtitle: "Enter your order details to start. 3-day return or swap policy.",
       orderNo: "Order number", orderPh: "e.g. 1234",
@@ -66,6 +69,9 @@ doneExchangeAuto: "Your exchange is confirmed. Your new item will ship as soon a
       item: "Item", type: "Type", total: "Items"
     },
     ar: {
+      navHome: "الرئيسية", navShop: "المتجر", navContact: "تواصل معنا", navReturns: "استرجاع أو استبدال",
+      policy: "سياسة الاسترجاع", menu: "القائمة", search: "بحث", cart: "السلة",
+      announce1: "استرجاع أو استبدال خلال 3 أيام", announce2: "الشحن خلال 1–2 يوم عمل",
       title: "استرجاع أو استبدال",
       subtitle: "اكتب بيانات الأوردر عشان نبدأ. سياسة الاسترجاع أو الاستبدال خلال 3 أيام.",
       orderNo: "رقم الأوردر", orderPh: "مثلاً 1234",
@@ -253,7 +259,7 @@ h("div", { class: "prow" }, [
 img ? h("img", { class: "pthumb", src: img, alt: "", loading: "lazy" }) : null,
 h("div", {}, [
 h("div", { class: "name", text: title }),
-h("div", { class: "meta", text: it.price + " EGP · x" + it.quantity }),
+h("div", { class: "meta", text: egp(it.price) + " · x" + it.quantity }),
 h("div", { class: "tag-no", text: t("notEligibleItem") })
 ])
 ])
@@ -344,7 +350,7 @@ return h("div", {}, kids);
         }}, [
           p.imageUrl ? h("img", { src: p.imageUrl, alt: p.title, loading: "lazy" }) : h("div", { class: "pimg" }),
           h("div", { class: "pname", text: p.title }),
-          h("div", { class: "pprice", text: p.price + " EGP" })
+          h("div", { class: "pprice", text: egp(p.price) })
         ]);
         results.appendChild(card);
       });
@@ -424,7 +430,7 @@ return h("div", {}, kids);
           img0 ? h("img", { class: "pthumb", src: img0, alt: "", loading: "lazy" }) : null,
           h("div", {}, [
             h("div", { class: "name", text: title }),
-            h("div", { class: "meta", text: it.price + " EGP · x" + it.quantity })
+            h("div", { class: "meta", text: egp(it.price) + " · x" + it.quantity })
           ])
         ]),
         row
@@ -442,13 +448,13 @@ return h("div", {}, kids);
         if (sz === "loading" || !sz) box.appendChild(h("p", { class: "note", text: t("loadingSizes") }));
         else if (sz === "none") box.appendChild(h("p", { class: "err", text: t("noSizes") }));
         else {
-          var sel = h("select", { onchange: function (ev) { s.variantId = ev.target.value; render(); } },
-            [h("option", { value: "", text: "—" })].concat(sz.map(function (v) {
-              return h("option", { value: v.variantId, disabled: !v.inStock, selected: s.variantId === v.variantId,
-                text: v.title + (v.inStock ? "" : " (" + t("outOfStock") + ")") });
-            })));
           box.appendChild(h("label", { text: t("newSize") }));
-          box.appendChild(sel);
+          box.appendChild(h("div", { class: "sizes" }, sz.map(function (v) {
+            var on = s.variantId === v.variantId;
+            return h("button", { type: "button", class: "size" + (on ? " on" : ""), "aria-pressed": on ? "true" : "false",
+              disabled: !v.inStock, title: v.inStock ? null : t("outOfStock"), text: v.title,
+              onclick: function () { s.variantId = v.variantId; render(); } });
+          })));
         }
         box.appendChild(h("button", { type: "button", class: "btn ghost small", text: s.picking ? t("closePicker") : t("chooseOther"), onclick: function () {
           s.picking = !s.picking; render();
@@ -543,7 +549,12 @@ return h("div", {}, kids);
       .catch(function (e) { if (state.quoteKey === key) { state.quoteErr = e.message; state.quoteLoading = false; render(); } });
   }
 
-  function egp(n) { return Number(n).toFixed(2).replace(/\.00$/, "") + " EGP"; }
+  // Same price format as the store. The isolate marks keep it in order inside Arabic text.
+  function egp(n, plus) {
+    var parts = Math.abs(Number(n)).toFixed(2).split(".");
+    var whole = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return "\u2066" + (Number(n) < 0 ? "- " : plus && Number(n) > 0 ? "+ " : "") + "LE " + whole + "." + parts[1] + " EGP\u2069";
+  }
 
   function quoteBox() {
     if (state.quoteErr) return h("p", { class: "err", text: state.quoteErr });
@@ -554,7 +565,7 @@ return h("div", {}, kids);
     var rows = [
       h("dt", { text: t("qReturned") }), h("dd", { text: egp(q.returnedTotal) }),
       h("dt", { text: t("qNew") }), h("dd", { text: egp(q.replacementTotal) }),
-      h("dt", { text: t("qDiff") }), h("dd", { text: (diff > 0 ? "+" : "") + egp(diff) }),
+      h("dt", { text: t("qDiff") }), h("dd", { text: egp(diff, true) }),
       h("dt", { text: t("qFee") }), h("dd", { text: egp(q.exchangeFee) })
     ];
     var credit = Number(q.customerCredit);
@@ -577,7 +588,7 @@ return h("div", {}, kids);
     var q = refundQuote();
     var rows = [
       h("dt", { text: t("rItems") }), h("dd", { text: egp(q.items) }),
-      h("dt", { text: t("rFee") }), h("dd", { text: "- " + egp(q.fee) })
+      h("dt", { text: t("rFee") }), h("dd", { text: egp(-q.fee) })
     ];
     var result = q.final > 0
       ? h("p", { class: "ok", text: t("rGet") + " " + egp(q.final) })
@@ -734,12 +745,32 @@ if (r.id) { dl.appendChild(h("dt", { text: t("reqNo") })); dl.appendChild(h("dd"
     return h("div", { class: "card" }, kids);
   }
 
+  /* ---------- Site header ---------- */
+  var announceNo = 1;
+  function drawAnnounce() { document.getElementById("announce").textContent = t("announce" + announceNo); }
+  setInterval(function () {
+    var el = document.getElementById("announce");
+    el.className = "off";
+    setTimeout(function () { announceNo = announceNo === 1 ? 2 : 1; drawAnnounce(); el.className = ""; }, 250);
+  }, 5000);
+  document.getElementById("year").textContent = String(new Date().getFullYear());
+  document.getElementById("menuBtn").addEventListener("click", function () {
+    var open = document.getElementById("siteNav").classList.toggle("open");
+    this.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+
   function render() {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     document.getElementById("title").textContent = t("title");
     document.getElementById("subtitle").textContent = t("subtitle");
     document.getElementById("langBtn").textContent = lang === "ar" ? "English" : "العربية";
+    ["navHome", "navShop", "navContact", "navReturns"].forEach(function (id) { document.getElementById(id).textContent = t(id); });
+    document.getElementById("menuBtn").setAttribute("aria-label", t("menu"));
+    document.getElementById("searchLink").setAttribute("aria-label", t("search"));
+    document.getElementById("cartLink").setAttribute("aria-label", t("cart"));
+    document.getElementById("policyLink").textContent = t("policy");
+    drawAnnounce();
     var app = document.getElementById("app");
     app.textContent = "";
     var views = { 1: viewVerify, 2: viewType, 3: viewDetails, 4: viewReview, 5: viewDone, 6: viewExisting, 7: viewTrack };
