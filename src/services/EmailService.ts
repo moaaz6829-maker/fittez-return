@@ -64,7 +64,7 @@ export async function sendEmail(
 // Same look as fittez.com and the return form: black page, Barlow Condensed
 // headings, white square buttons, thin dividers instead of boxes.
 const HEAD = "'Barlow Condensed','Arial Narrow',Arial,Helvetica,sans-serif";
-const LOGO_URL = "https://fittez.com/cdn/shop/files/Photoroom_20260319_51906_PM.png?width=600&height=300&crop=center";
+const LOGO_URL = "https://cdn.shopify.com/s/files/1/0643/8168/1754/files/fittez-logo-email.png";
 const BODY = "Inter,Arial,Helvetica,sans-serif";
 const MUTED = "#b3b3b3";
 const LINE = "#404040";
@@ -88,7 +88,7 @@ function layout(titleEn: string, _titleAr: string, bodyEn: string, _bodyAr: stri
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#000000" style="background:#000000"><tr><td align="center">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;text-align:left">
     <tr><td align="center" style="padding:14px 20px 0;font-family:${HEAD};font-weight:600;font-size:16px;letter-spacing:.5px;text-transform:uppercase;color:#ffffff">3-day return or swap</td></tr>
-    <tr><td align="center" style="padding:6px 20px 0"><a href="https://fittez.com" style="text-decoration:none;color:#ffffff"><img src="${LOGO_URL}" width="200" height="100" alt="FITTEZ" style="display:block;margin:0 auto;border:0;outline:none;color:#ffffff;font-family:${HEAD};font-size:30px;font-weight:600"></a></td></tr>
+    <tr><td align="center" style="padding:16px 20px 8px"><a href="https://fittez.com" style="text-decoration:none;color:#ffffff"><img src="${LOGO_URL}" width="192" height="60" alt="FITTEZ" style="display:block;margin:0 auto;border:0;outline:none;color:#ffffff;font-family:${HEAD};font-size:30px;font-weight:600"></a></td></tr>
     <tr><td align="center" style="padding:4px 12px 20px">${navLink("Home", "https://fittez.com")}${navLink("Shop", "https://fittez.com/collections/all")}${navLink("Contact", "https://www.instagram.com/fittez.store")}</td></tr>
     <tr><td style="padding:16px 20px 40px">
       <h1 style="margin:0 0 16px;font-family:${HEAD};font-size:34px;line-height:1.05;font-weight:600;text-transform:uppercase;color:#ffffff">${esc(titleEn)}</h1>

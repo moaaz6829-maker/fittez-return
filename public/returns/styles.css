@@ -28,7 +28,7 @@ a { color: inherit; }
 .top-side { display: flex; align-items: center; gap: 6px; margin-inline-start: -12px; }
 .top-side.end { justify-content: flex-end; margin-inline: 0 -12px; }
 .logo { display: block; line-height: 0; }
-.logo img { width: 124px; height: auto; }
+.logo img { width: 147px; height: auto; }
 .icon-btn { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; padding: 0; color: var(--fg); cursor: pointer; }
 svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 svg.fill { fill: currentColor; stroke: none; }
@@ -151,7 +151,7 @@ html[lang="ar"] .choice small { font-family: Cairo, sans-serif; }
 @media (max-width: 749px) {
   :root { --page: 20px; }
   .top { padding: 14px var(--page); }
-  .logo img { width: 132px; }
+  .logo img { width: 140px; }
   .menu-btn { display: inline-flex; }
   .search-btn { display: none; }
   .nav { display: none; flex-direction: column; gap: 0; padding: 4px var(--page) 12px; border-bottom: 1px solid var(--line); }
