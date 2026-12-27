@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "../lib/db";
 import { shopifyApiClient } from "../lib/shopifyApiClient";
+import { officeBadge } from "./office";
 
 /**
  * Section 39/47: Shopify OAuth/session authentication.
@@ -85,6 +86,21 @@ export async function shopifyCustomerFacingAuth(
  */
 export async function shopifyAdminAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
+    // The Fittez Office app, opened only by the owner, proves itself with a signed badge instead of a Shopify token.
+    if (officeBadge(req, "returns")) {
+      const own = await prisma.store.findUnique({ where: { shopDomain: process.env.SHOPIFY_SHOP ?? "" } });
+      if (!own || !own.isActive) {
+        res.status(401).json({ error: "Unauthorized." });
+        return;
+      }
+      req.storeId = own.id;
+      req.shopDomain = own.shopDomain;
+      req.shopifyAccessToken = own.accessToken;
+      req.isAdmin = true;
+      req.adminId = "fittez-office";
+      next();
+      return;
+    }
     const authHeader = req.header("authorization");
     const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : undefined;
 
