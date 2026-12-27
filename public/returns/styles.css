@@ -151,7 +151,7 @@ html[lang="ar"] .choice small { font-family: Cairo, sans-serif; }
 @media (max-width: 749px) {
   :root { --page: 20px; }
   .top { padding: 14px var(--page); }
-  .logo img { width: 140px; }
+  .logo img { width: 112px; }
   .menu-btn { display: inline-flex; }
   .search-btn { display: none; }
   .nav { display: none; flex-direction: column; gap: 0; padding: 4px var(--page) 12px; border-bottom: 1px solid var(--line); }
