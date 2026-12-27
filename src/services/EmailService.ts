@@ -61,29 +61,42 @@ export async function sendEmail(
   }
 }
 
+// Same look as fittez.com and the return form: black page, Barlow Condensed
+// headings, white square buttons, thin dividers instead of boxes.
 const HEAD = "'Barlow Condensed','Arial Narrow',Arial,Helvetica,sans-serif";
-const LOGO_URL = "https://fittez.com/cdn/shop/files/Photoroom_20260319_51906_PM.png?width=600&height=240&crop=center";
+const LOGO_URL = "https://fittez.com/cdn/shop/files/Photoroom_20260319_51906_PM.png?width=600&height=300&crop=center";
 const BODY = "Inter,Arial,Helvetica,sans-serif";
+const MUTED = "#b3b3b3";
+const LINE = "#404040";
+
+function button(label: string, url: string): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0 0"><tr><td bgcolor="#ffffff" style="background:#ffffff"><a href="${esc(url)}" style="display:inline-block;color:#000000;padding:15px 28px;text-decoration:none;font-family:${HEAD};font-weight:600;font-size:16px;line-height:1.2;text-transform:uppercase">${esc(label)}</a></td></tr></table>`;
+}
+
+function navLink(label: string, url: string): string {
+  return `<a href="${url}" style="color:${MUTED};text-decoration:none;font-family:${HEAD};font-weight:600;font-size:16px;text-transform:uppercase;padding:0 9px;white-space:nowrap">${label}</a>`;
+}
 
 // English-only emails. The Arabic arguments are kept in the signature but are intentionally not rendered.
 function layout(titleEn: string, _titleAr: string, bodyEn: string, _bodyAr: string, trackingNumber?: string | null, cta?: { label: string; url: string } | null): string {
   const track = trackingNumber
-    ? `<p style="margin:26px 0 14px"><a href="${esc(bostaTrackingUrl(trackingNumber))}" style="display:inline-block;background:#ffffff;color:#000000;padding:13px 26px;text-decoration:none;font-family:${HEAD};font-weight:700;font-size:16px;letter-spacing:1.5px;text-transform:uppercase">Track your shipment</a></p>
-       <p style="color:#9a9a9a;font-size:13px;margin:0">Tracking number: <b style="color:#ffffff">${esc(trackingNumber)}</b></p>`
+    ? `${button("Track your shipment", bostaTrackingUrl(trackingNumber))}
+       <p style="color:${MUTED};font-size:13px;margin:14px 0 0">Tracking number: <b style="color:#ffffff">${esc(trackingNumber)}</b></p>`
     : "";
-  const ctaHtml = cta
-    ? `<p style="margin:26px 0 6px"><a href="${esc(cta.url)}" style="display:inline-block;background:#ffffff;color:#000000;padding:13px 26px;text-decoration:none;font-family:${HEAD};font-weight:700;font-size:16px;letter-spacing:1.5px;text-transform:uppercase">${esc(cta.label)}</a></p>`
-    : "";
-  return `<!doctype html><html><body style="margin:0;background:#000000;font-family:${BODY};color:#ffffff">
-  <div style="max-width:560px;margin:0 auto;background:#000000">
-    <div style="padding:10px 24px;border-bottom:1px solid #2a2a2a;text-align:center"><img src="${LOGO_URL}" width="300" height="120" alt="FITTEZ" style="display:inline-block;border:0;outline:none;color:#ffffff;font-family:${HEAD};font-size:30px;font-weight:700;letter-spacing:3px"></div>
-    <div style="padding:28px 24px">
-      <h2 style="margin:0 0 14px;font-family:${HEAD};font-size:28px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#ffffff">${esc(titleEn)}</h2>
-      <div style="border:1px solid #2a2a2a;background:#0d0d0d;padding:18px;font-size:15px;line-height:1.6;color:#e6e6e6">${bodyEn}</div>
+  const ctaHtml = cta ? button(cta.label, cta.url) : "";
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><style>@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Inter:wght@400;600&display=swap');</style></head><body style="margin:0;padding:0;background:#000000;font-family:${BODY};color:#ffffff">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#000000" style="background:#000000"><tr><td align="center">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;text-align:left">
+    <tr><td align="center" style="padding:14px 20px 0;font-family:${HEAD};font-weight:600;font-size:16px;letter-spacing:.5px;text-transform:uppercase;color:#ffffff">3-day return or swap</td></tr>
+    <tr><td align="center" style="padding:6px 20px 0"><a href="https://fittez.com" style="text-decoration:none;color:#ffffff"><img src="${LOGO_URL}" width="200" height="100" alt="FITTEZ" style="display:block;margin:0 auto;border:0;outline:none;color:#ffffff;font-family:${HEAD};font-size:30px;font-weight:600"></a></td></tr>
+    <tr><td align="center" style="padding:4px 12px 20px">${navLink("Home", "https://fittez.com")}${navLink("Shop", "https://fittez.com/collections/all")}${navLink("Contact", "https://www.instagram.com/fittez.store")}</td></tr>
+    <tr><td style="padding:16px 20px 40px">
+      <h1 style="margin:0 0 16px;font-family:${HEAD};font-size:34px;line-height:1.05;font-weight:600;text-transform:uppercase;color:#ffffff">${esc(titleEn)}</h1>
+      <div style="font-size:15px;line-height:1.55;color:#ffffff">${bodyEn}</div>
       ${track}${ctaHtml}
-    </div>
-    <div style="padding:18px 24px;color:#9a9a9a;font-size:12px;border-top:1px solid #2a2a2a;letter-spacing:1px">FITTEZ &middot; Questions? Reply to this email.</div>
-  </div></body></html>`;
+    </td></tr>
+    <tr><td style="padding:0 20px"><div style="border-top:1px solid #ffffff;padding:18px 0 28px;font-size:12px;line-height:1.6;color:${MUTED}">Questions? Reply to this email.<br>&copy; <a href="https://fittez.com" style="color:${MUTED};text-decoration:none">Fittez Store</a> &nbsp;&middot;&nbsp; <a href="https://instagram.com/fittez.store" style="color:${MUTED};text-decoration:none">Instagram</a> &nbsp;&middot;&nbsp; <a href="https://tiktok.com/@fittez.store" style="color:${MUTED};text-decoration:none">TikTok</a></div></td></tr>
+  </table></td></tr></table></body></html>`;
 }
 
 export interface ExchangeEmailData {
@@ -121,7 +134,8 @@ export interface ExchangeEmailPair {
 }
 
 function egp(n: number): string {
-  return `${Math.round(n)} EGP`;
+  // Same price format as the store.
+  return `${n < 0 ? "- " : ""}LE ${Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")} EGP`;
 }
 
 function methodLabel(m?: string | null): string {
@@ -130,12 +144,13 @@ function methodLabel(m?: string | null): string {
 
 function moneyBox(rows: Array<[string, string]>, highlight?: [string, string] | null): string {
   const lines = rows
-    .map(([k, v]) => `<tr><td style="padding:4px 0;color:#9a9a9a">${esc(k)}</td><td style="padding:4px 0;text-align:right;color:#ffffff">${esc(v)}</td></tr>`)
+    .map(([k, v]) => `<tr><td style="padding:5px 0;color:${MUTED}">${esc(k)}</td><td align="right" style="padding:5px 0;color:#ffffff;white-space:nowrap">${esc(v)}</td></tr>`)
     .join("");
+  const hiStyle = `padding:14px 0 0;font-family:${HEAD};font-weight:600;font-size:22px;line-height:1.2;color:#ffffff`;
   const hi = highlight
-    ? `<tr><td colspan="2" style="padding-top:10px;border-top:1px solid #2a2a2a;font-size:16px;color:#ffffff"><b>${esc(highlight[0])}</b> <b style="float:right;font-size:18px">${esc(highlight[1])}</b></td></tr>`
+    ? `<tr><td style="${hiStyle}">${esc(highlight[0])}</td><td align="right" style="${hiStyle};white-space:nowrap">${esc(highlight[1])}</td></tr>`
     : "";
-  return `<table role="presentation" width="100%" style="margin:16px 0 4px;font-size:14px;border-collapse:collapse">${lines}${hi}</table>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0 0;font-size:14px;border-top:1px solid ${LINE};border-bottom:1px solid ${LINE}"><tr><td style="padding:14px 0 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">${lines}${hi}</table></td></tr></table>`;
 }
 
 function exchangeMoney(m?: ExchangeEmailMoney): string {
@@ -150,21 +165,27 @@ function exchangeMoney(m?: ExchangeEmailMoney): string {
   if (m.credit > 0) {
     hi = ["We will send you back", egp(m.credit)];
     const how = methodLabel(m.refundMethod);
-    note = `<p style="margin:8px 0 0;font-size:13px;color:#9a9a9a">Sent to your ${how ? esc(how) : "wallet"}${m.refundMobile ? ` number ${esc(m.refundMobile)}` : ""} after your new item is delivered.</p>`;
+    note = `<p style="margin:8px 0 0;font-size:13px;color:${MUTED}">Sent to your ${how ? esc(how) : "wallet"}${m.refundMobile ? ` number ${esc(m.refundMobile)}` : ""} after your new item is delivered.</p>`;
   } else if (m.cod > 0) {
     hi = ["To pay on delivery", egp(m.cod)];
   } else {
-    hi = ["To pay on delivery", "0 EGP"];
+    hi = ["To pay on delivery", egp(0)];
   }
   return moneyBox(rows, hi) + note;
 }
 
-function productCard(label: string, title: string, variant: string, qty: number, imageUrl: string | null): string {
-  return `<p style="margin:14px 0 4px;font-family:${HEAD};font-size:15px;letter-spacing:1.5px;text-transform:uppercase;color:#9a9a9a">${esc(label)}</p>
-    <table role="presentation" width="100%" style="border:1px solid #2a2a2a;background:#000;border-collapse:collapse"><tr>
-      <td width="84" style="padding:8px">${imageUrl ? `<img src="${esc(imageUrl)}" width="76" height="76" style="display:block;object-fit:cover" alt="">` : ""}</td>
-      <td style="padding:8px;font-size:14px;color:#ffffff"><b>${esc(title)}</b><br><span style="color:#9a9a9a">${esc(variant)} &times; ${qty}</span></td>
+/** One product line: white photo, uppercase name, variant, and the price when there is one. */
+function itemRow(title: string, variant: string, qty: number, imageUrl: string | null, price?: number): string {
+  const img = imageUrl
+    ? `<td width="84" style="padding:0 14px 0 0"><img src="${esc(imageUrl)}" width="84" height="84" style="display:block;background:#ffffff;object-fit:cover" alt=""></td>`
+    : "";
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 0"><tr>${img}
+      <td style="font-size:14px;line-height:1.4;color:#ffffff"><span style="font-family:${HEAD};font-weight:600;font-size:18px;line-height:1.2;text-transform:uppercase">${esc(title)}</span><br><span style="color:${MUTED}">${esc(variant)} &times; ${qty}</span>${price === undefined ? "" : `<br>${egp(price)}`}</td>
     </tr></table>`;
+}
+
+function productCard(label: string, title: string, variant: string, qty: number, imageUrl: string | null): string {
+  return `<p style="margin:22px 0 0;font-size:13px;color:${MUTED}">${esc(label)}</p>${itemRow(title, variant, qty, imageUrl)}`;
 }
 
 function hello(d: ExchangeEmailData, ar = false): string {
@@ -207,16 +228,9 @@ export interface RefundRequestedEmailData {
 
 /** Sent right after the customer submits a refund request. */
 export function sendRefundRequested(d: RefundRequestedEmailData) {
-  const items = d.items
-    .map(
-      (i) => `<table role="presentation" width="100%" style="border:1px solid #2a2a2a;background:#000;margin:8px 0;border-collapse:collapse"><tr>
-        <td style="padding:10px;font-size:14px;color:#ffffff"><b>${esc(i.title)}</b><br><span style="color:#9a9a9a">${esc(i.variant)} &times; ${i.quantity}</span></td>
-        <td style="padding:10px;font-size:14px;text-align:right;white-space:nowrap;color:#ffffff"><b>${egp(i.lineTotal)}</b></td>
-      </tr></table>`
-    )
-    .join("");
+  const items = d.items.map((i) => itemRow(i.title, i.variant, i.quantity, null, i.lineTotal)).join("");
   const how = methodLabel(d.refundMethod);
-  const note = `<p style="margin:8px 0 0;font-size:13px;color:#9a9a9a">Sent to your ${how ? esc(how) : "wallet"}${d.refundMobile ? ` number ${esc(d.refundMobile)}` : ""} once your refund is processed.</p>`;
+  const note = `<p style="margin:8px 0 0;font-size:13px;color:${MUTED}">Sent to your ${how ? esc(how) : "wallet"}${d.refundMobile ? ` number ${esc(d.refundMobile)}` : ""} once your refund is processed.</p>`;
   const name = d.customerName ? esc(d.customerName) : "";
   return sendEmail(
     d.customerEmail,
@@ -227,7 +241,7 @@ export function sendRefundRequested(d: RefundRequestedEmailData) {
       `Hi ${name},<br>We received your refund request for order <b>${esc(d.orderName)}</b>. Our team is reviewing it and we will email you as soon as it is approved.${items}${moneyBox(
         [
           ["Items", egp(d.subtotal)],
-          ["Refund fee", egp(d.fee)],
+          ["Refund fee", egp(-d.fee)],
         ],
         ["You will receive", egp(d.finalAmount)]
       )}${note}`,
@@ -336,26 +350,23 @@ export interface RefundEmailData {
 
 /** Sent when the refund has been paid out. Includes the payout screenshot (if uploaded) and product cards. */
 export function sendRefundFinalized(d: RefundEmailData) {
-  const cards = d.items
-    .map(
-      (i) => `<table role="presentation" width="100%" style="border:1px solid #2a2a2a;background:#000;margin:8px 0"><tr>
-        <td width="84" style="padding:8px">${i.imageUrl ? `<img src="${esc(i.imageUrl)}" width="76" height="76" style="display:block;object-fit:cover" alt="">` : ""}</td>
-        <td style="padding:8px;font-size:14px"><b>${esc(i.title)}</b><br><span style="color:#9a9a9a">${esc(i.variant)} &times; ${i.quantity}</span></td>
-        <td style="padding:8px;font-size:14px;text-align:right;white-space:nowrap"><b>${i.lineTotal.toFixed(0)} EGP</b></td>
-      </tr></table>`
-    )
-    .join("");
+  const cards = d.items.map((i) => itemRow(i.title, i.variant, i.quantity, i.imageUrl, i.lineTotal)).join("");
   const attachments: EmailAttachment[] = [];
   let proof = "";
   const m = d.proofImageDataUrl ? /^data:image\/(png|jpeg|jpg|webp);base64,(.+)$/.exec(d.proofImageDataUrl) : null;
   if (m) {
     const ext = m[1] === "jpeg" ? "jpg" : m[1];
     attachments.push({ filename: `refund-proof.${ext}`, content: m[2], content_id: "refundproof" });
-    proof = `<p style="margin:16px 0 6px"><b>Transfer receipt</b></p><img src="cid:refundproof" style="max-width:100%;border:1px solid #2a2a2a" alt="Refund receipt">`;
+    proof = `<p style="margin:26px 0 10px;text-align:center;font-family:${HEAD};font-weight:600;font-size:20px;text-transform:uppercase">Transfer receipt</p><img src="cid:refundproof" style="display:block;margin:0 auto;max-width:100%" alt="Refund receipt">`;
   }
-  const money = `<p style="margin:12px 0;font-size:14px">Items: <b>${d.subtotal.toFixed(0)}</b> EGP &nbsp;|&nbsp; Fee: <b>${d.fee.toFixed(0)}</b> EGP<br>
-    Refunded: <b style="font-size:18px">${d.finalAmount.toFixed(0)} EGP</b></p>`;
-  const body = `${money}${cards}${proof}`;
+  const money = moneyBox(
+    [
+      ["Items", egp(d.subtotal)],
+      ["Refund fee", egp(-d.fee)],
+    ],
+    ["Refunded", egp(d.finalAmount)]
+  );
+  const body = `${cards}${money}${proof}`;
   const name = esc(d.customerName ?? "");
   const html = layout(
     "Your refund has been sent",
