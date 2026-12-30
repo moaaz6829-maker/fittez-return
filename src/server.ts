@@ -14,6 +14,7 @@ import refundsRouter from "./routes/refunds";
 import exchangesRouter from "./routes/exchanges";
 import catalogRouter from "./routes/catalog";
 import bostaWebhookRouter from "./routes/bostaWebhook";
+import shippingRouter from "./routes/shipping";
 import adminRouter from "./routes/admin";
 import adminUiRouter from "./routes/adminUi";
 import { seedZonesIfEmpty } from "./lib/seedZones";
@@ -71,6 +72,9 @@ app.use(express.json({ limit: "5mb" }));
 app.use("/auth", authRouter);
 
 app.use("/api/bosta", bostaWebhookRouter);
+
+// Called only by Fittez Shipping, checked by its signature.
+app.use("/api/shipping", shippingRouter);
 
 // Customer-facing endpoints (Section 3): resolve store context from the
 // single-tenant FITTEZ shop config, not from a client-supplied header.

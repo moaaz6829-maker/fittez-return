@@ -308,6 +308,25 @@ export class ShopifyService {
     };
   }
 
+  /** Quantity per line item that a refund made inside Shopify already put back in stock. */
+  async getRestockedQuantities(orderId: string): Promise<Record<string, number>> {
+    const query = `
+      query Restocked($id: ID!) {
+        order(id: $id) {
+          refunds(first: 50) {
+            refundLineItems(first: 50) { nodes { quantity restockType lineItem { id } } }
+          }
+        }
+      }
+    `;
+    const data = await this.graphql<any>(query, { id: orderId });
+    const out: Record<string, number> = {};
+    for (const r of data.order?.refunds ?? [])
+      for (const n of r.refundLineItems?.nodes ?? [])
+        if (n.restockType !== "NO_RESTOCK" && n.lineItem?.id) out[n.lineItem.id] = (out[n.lineItem.id] ?? 0) + n.quantity;
+    return out;
+  }
+
   /**
    * Section 17: variant-scoped stock lookup, used for the FINAL pre-Bosta
    * check so we don't have to re-fetch and filter the whole product's
